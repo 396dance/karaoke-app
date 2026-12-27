@@ -1,0 +1,7 @@
+framework:
+    rate_limiter:
+        # iTunes の検索は1分に約20回までとされている。超えて止められないよう、手前で控える
+        itunes_search:
+            policy: sliding_window
+            limit: 18
+            interval: '1 minute'

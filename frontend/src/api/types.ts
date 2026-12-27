@@ -22,6 +22,12 @@ export interface SongInput {
   memo: string | null;
 }
 
+/** 曲の候補 */
+export interface SongSuggestion {
+  title: string;
+  artistName: string;
+}
+
 export interface Me {
   id: number;
   name: string;

@@ -5,7 +5,18 @@ import { Trash2 } from '@lucide/vue';
 import FormHeader from '@/components/FormHeader.vue';
 import PrimaryButton from '@/components/PrimaryButton.vue';
 import FieldError from '@/components/FieldError.vue';
-import { createSong, deleteSong, getSong, isUnauthenticated, updateSong, ApiError } from '@/api';
+import SuggestInput from '@/components/SuggestInput.vue';
+import type { Suggestion } from '@/components/SuggestInput.vue';
+import {
+  createSong,
+  deleteSong,
+  getSong,
+  isUnauthenticated,
+  suggestArtists,
+  suggestSongs,
+  updateSong,
+  ApiError,
+} from '@/api';
 import type { Song, SongStatus } from '@/api';
 
 const route = useRoute();
@@ -94,6 +105,20 @@ onMounted(async () => {
     initialLoading.value = false;
   }
 });
+
+async function loadSongs(text: string): Promise<Suggestion[]> {
+  const songs = await suggestSongs(text, artistName.value.trim());
+  return songs.map((song) => ({ value: song.title, note: song.artistName }));
+}
+
+async function loadArtists(text: string): Promise<Suggestion[]> {
+  return (await suggestArtists(text)).map((name) => ({ value: name }));
+}
+
+/** 曲の候補を選んだら、アーティスト名も入れる */
+function onSelectSong(suggestion: Suggestion): void {
+  if (suggestion.note) artistName.value = suggestion.note;
+}
 
 function validate(): boolean {
   const next: typeof errors.value = {};
@@ -188,14 +213,13 @@ async function onDelete(): Promise<void> {
             曲名
             <span class="ml-1 text-xs font-normal text-primary-500">必須</span>
           </label>
-          <input
+          <SuggestInput
             id="title"
             v-model="title"
-            type="text"
-            maxlength="100"
             placeholder="例: Lemon"
-            class="block min-h-[44px] w-full rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-[15px] text-stone-800 placeholder-stone-400 transition-colors focus:border-primary-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-200"
-            :class="{ 'border-red-300 ring-1 ring-red-200': errors.title }"
+            :invalid="!!errors.title"
+            :load="loadSongs"
+            @select="onSelectSong"
           />
           <FieldError v-if="errors.title" :message="errors.title" />
         </div>
@@ -208,14 +232,12 @@ async function onDelete(): Promise<void> {
             アーティスト名
             <span class="ml-1 text-xs font-normal text-primary-500">必須</span>
           </label>
-          <input
+          <SuggestInput
             id="artist"
             v-model="artistName"
-            type="text"
-            maxlength="100"
             placeholder="例: 米津玄師"
-            class="block min-h-[44px] w-full rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-[15px] text-stone-800 placeholder-stone-400 transition-colors focus:border-primary-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-200"
-            :class="{ 'border-red-300 ring-1 ring-red-200': errors.artistName }"
+            :invalid="!!errors.artistName"
+            :load="loadArtists"
           />
           <FieldError v-if="errors.artistName" :message="errors.artistName" />
         </div>

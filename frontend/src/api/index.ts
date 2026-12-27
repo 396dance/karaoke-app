@@ -1,4 +1,12 @@
-import type { ListSongsQuery, ListSongsResult, Me, Song, SongInput, SongStatus } from './types';
+import type {
+  ListSongsQuery,
+  ListSongsResult,
+  Me,
+  Song,
+  SongInput,
+  SongStatus,
+  SongSuggestion,
+} from './types';
 import { ApiError } from './types';
 import { request as send } from './client';
 
@@ -77,5 +85,19 @@ export function deleteSong(id: number): Promise<void> {
   return request<void>('DELETE', `/songs/${id}`);
 }
 
+/** 実在する曲の候補を探す。アーティスト名が入力済みなら、その人の曲を先に出す */
+export async function suggestSongs(q: string, artistName: string): Promise<SongSuggestion[]> {
+  const params = new URLSearchParams({ q, artistName });
+  return (await request<{ items: SongSuggestion[] }>('GET', `/suggestions/songs?${params}`)).items;
+}
+
+/** 実在するアーティスト名の候補を探す */
+export async function suggestArtists(q: string): Promise<string[]> {
+  const params = new URLSearchParams({ q });
+  const { items } = await request<{ items: { name: string }[] }>('GET', `/suggestions/artists?${params}`);
+  return items.map((item) => item.name);
+}
+
+export type { SongSuggestion };
 export type { Song, SongInput, SongStatus, Me, ListSongsResult, ListSongsQuery };
 export { ApiError };
