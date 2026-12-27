@@ -95,6 +95,18 @@ class AuthTest extends WebTestCase
         self::assertResponseStatusCodeSame(200);
     }
 
+    /** パスを別の書き方(%61 は a)にしても、他のサイトからの操作は受け付けない */
+    public function testCsrfCheckCannotBeBypassedByEncodedPath(): void
+    {
+        $this->login('taro@example.com', 'correct-password');
+        foreach (['/%61pi/logout', '/api%2Flogout'] as $path) {
+            $this->post($path, origin: 'https://evil.example');
+            self::assertResponseStatusCodeSame(403);
+        }
+        $this->client->request('GET', '/api/me');
+        self::assertResponseStatusCodeSame(200);
+    }
+
     public function testBrokenRequestReturnsJsonError(): void
     {
         $this->client->request('POST', '/api/login', server: ['CONTENT_TYPE' => 'application/json', 'HTTP_ORIGIN' => 'http://localhost'], content: '{');

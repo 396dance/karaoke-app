@@ -8,16 +8,12 @@ use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\KernelEvents;
 
-/** API のエラーを JSON で返す。記録(ログ)は Symfony が先に残すので、細かい中身は返さない */
+/** エラーを JSON で返す(Symfony は API だけを受け持つ)。記録(ログ)は Symfony が先に残すので、細かい中身は返さない */
 #[AsEventListener(event: KernelEvents::EXCEPTION, priority: -64)]
 class ApiExceptionListener
 {
     public function __invoke(ExceptionEvent $event): void
     {
-        if (!str_starts_with($event->getRequest()->getPathInfo(), '/api/')) {
-            return;
-        }
-
         $exception = $event->getThrowable();
         $status = $exception instanceof HttpExceptionInterface ? $exception->getStatusCode() : 500;
         [$code, $message] = match (true) {

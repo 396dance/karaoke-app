@@ -11,7 +11,8 @@ use Symfony\Component\Security\Csrf\CsrfToken;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 
 /**
- * データを変える API は、このアプリの画面から送られたものだけを受け付ける。
+ * データを変えるリクエストは、このアプリの画面から送られたものだけを受け付ける。
+ * 「/%61pi/logout」のような別の書き方ですり抜けられないよう、パスでは絞り込まない。
  * ログインの処理(優先度 8)より先に動かす。
  */
 #[AsEventListener(event: KernelEvents::REQUEST, priority: 10)]
@@ -24,7 +25,7 @@ class CsrfListener
     public function __invoke(RequestEvent $event): void
     {
         $request = $event->getRequest();
-        if (!$event->isMainRequest() || $request->isMethodSafe() || !str_starts_with($request->getPathInfo(), '/api/')) {
+        if (!$event->isMainRequest() || $request->isMethodSafe()) {
             return;
         }
 
