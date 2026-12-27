@@ -23,6 +23,24 @@
    docker compose run --rm php composer install
    ```
 
+3. 起動する
+
+   ```bash
+   docker compose up -d
+   ```
+
+4. データベースにテーブルを作る
+
+   ```bash
+   docker compose exec php php bin/console doctrine:migrations:migrate
+   ```
+
+5. 自分のアカウントを作る(名前、メールアドレス、パスワードを順番に聞かれる)
+
+   ```bash
+   docker compose exec php php bin/console app:create-member
+   ```
+
 ### ふだん使うコマンド
 
 | やりたいこと | コマンド |
@@ -32,7 +50,24 @@
 | 動いているか見る | `docker compose ps` |
 | 記録(ログ)を見る | `docker compose logs -f`(`control + C` で抜ける) |
 | Docker の設定を変えたあとに起動する | `docker compose up -d --build` |
+| テーブルの変更を取り込む(プルしたあとなど) | `docker compose exec php php bin/console doctrine:migrations:migrate` |
 
 起動したら http://localhost:8080 を開く。初回は画面の準備に1分ほどかかることがある。
 
 注意: `docker compose down -v` は、データベースの中身も消える。
+
+### 自動テスト
+
+テスト用の別のデータベースを使うので、自分のデータは消えない。
+
+1. テスト用のテーブルを作る(初めての1回と、テーブルを変えたとき)
+
+   ```bash
+   docker compose exec -e APP_ENV=test php php bin/console doctrine:migrations:migrate --no-interaction
+   ```
+
+2. テストを動かす。最後に `OK` と出れば成功
+
+   ```bash
+   docker compose exec php php bin/phpunit
+   ```

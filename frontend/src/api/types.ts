@@ -38,7 +38,15 @@ export interface ListSongsQuery {
   q?: string;
 }
 
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    /** エラーの種類(設計書 6章の code) */
+    readonly code = '',
+  ) {
+    super(message);
+  }
+}
 
 export function isSongStatus(value: unknown): value is SongStatus {
   return value === 'singable' || value === 'practicing';
