@@ -193,7 +193,7 @@ async function onDelete(): Promise<void> {
             v-model="title"
             type="text"
             maxlength="100"
-            placeholder="例: 星空のトレモロ"
+            placeholder="例: Lemon"
             class="block min-h-[44px] w-full rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-[15px] text-stone-800 placeholder-stone-400 transition-colors focus:border-primary-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-200"
             :class="{ 'border-red-300 ring-1 ring-red-200': errors.title }"
           />
@@ -213,7 +213,7 @@ async function onDelete(): Promise<void> {
             v-model="artistName"
             type="text"
             maxlength="100"
-            placeholder="例: アオイロ・ポケット"
+            placeholder="例: 米津玄師"
             class="block min-h-[44px] w-full rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-[15px] text-stone-800 placeholder-stone-400 transition-colors focus:border-primary-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-200"
             :class="{ 'border-red-300 ring-1 ring-red-200': errors.artistName }"
           />
