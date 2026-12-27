@@ -2,11 +2,12 @@
 
 namespace App\Entity;
 
+use App\Repository\ArtistRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
 /** アーティスト(会員ごとのデータ) */
-#[ORM\Entity]
+#[ORM\Entity(repositoryClass: ArtistRepository::class)]
 #[ORM\Table(name: 'artists')]
 #[ORM\UniqueConstraint(name: 'uniq_artists_member_name', columns: ['member_id', 'name'])]
 #[ORM\HasLifecycleCallbacks]

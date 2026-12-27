@@ -16,7 +16,7 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
-      path: '/songs/:id/edit',
+      path: '/songs/:id([1-9]\\d*)/edit',
       component: SongFormView,
       meta: { requiresAuth: true },
     },

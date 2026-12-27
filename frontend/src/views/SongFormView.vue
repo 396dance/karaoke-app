@@ -1,11 +1,22 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { Trash2 } from '@lucide/vue';
 import FormHeader from '@/components/FormHeader.vue';
 import PrimaryButton from '@/components/PrimaryButton.vue';
 import FieldError from '@/components/FieldError.vue';
-import { createSong, deleteSong, getSong, updateSong, ApiError } from '@/api';
+import SuggestInput from '@/components/SuggestInput.vue';
+import type { Suggestion } from '@/components/SuggestInput.vue';
+import {
+  createSong,
+  deleteSong,
+  getSong,
+  isUnauthenticated,
+  suggestArtists,
+  suggestSongs,
+  updateSong,
+  ApiError,
+} from '@/api';
 import type { Song, SongStatus } from '@/api';
 
 const route = useRoute();
@@ -20,6 +31,7 @@ const busy = ref(false);
 const deleting = ref(false);
 const initialLoading = ref(true);
 const notFound = ref(false);
+const loadError = ref('');
 const errors = ref<{
   title?: string;
   artistName?: string;
@@ -50,6 +62,31 @@ const statusOptions: { value: SongStatus; label: string; activeClass: string }[]
   },
 ];
 
+let leaveTimer: ReturnType<typeof setTimeout> | undefined;
+
+onBeforeUnmount(() => {
+  if (leaveTimer) clearTimeout(leaveTimer);
+});
+
+/** ログインが切れた、または曲がないときは、この画面から移る */
+async function leaveIfNeeded(e: unknown): Promise<boolean> {
+  if (isUnauthenticated(e)) {
+    await router.replace('/login?expired=1');
+    return true;
+  }
+  if (e instanceof ApiError && e.code === 'not_found') {
+    showDeleteConfirm.value = false;
+    notFound.value = true;
+    leaveTimer = setTimeout(() => void router.replace('/songs'), 1500);
+    return true;
+  }
+  return false;
+}
+
+function messageOf(e: unknown): string {
+  return e instanceof ApiError ? e.message : 'エラーが発生しました。時間をおいてお試しください';
+}
+
 onMounted(async () => {
   if (!isEdit.value) {
     initialLoading.value = false;
@@ -62,17 +99,26 @@ onMounted(async () => {
     status.value = song.status;
     memo.value = song.memo ?? '';
   } catch (e) {
-    if (e instanceof ApiError && e.message.includes('見つかり')) {
-      notFound.value = true;
-      setTimeout(() => void router.replace('/songs'), 1500);
-      return;
-    }
-    await router.replace('/login');
-    return;
+    if (await leaveIfNeeded(e)) return;
+    loadError.value = messageOf(e);
   } finally {
     initialLoading.value = false;
   }
 });
+
+async function loadSongs(text: string): Promise<Suggestion[]> {
+  const songs = await suggestSongs(text, artistName.value.trim());
+  return songs.map((song) => ({ value: song.title, note: song.artistName }));
+}
+
+async function loadArtists(text: string): Promise<Suggestion[]> {
+  return (await suggestArtists(text)).map((name) => ({ value: name }));
+}
+
+/** 曲の候補を選んだら、アーティスト名も入れる */
+function onSelectSong(suggestion: Suggestion): void {
+  if (suggestion.note) artistName.value = suggestion.note;
+}
 
 function validate(): boolean {
   const next: typeof errors.value = {};
@@ -103,16 +149,9 @@ async function onSubmit(): Promise<void> {
     }
     await router.push({ path: '/songs', query: { saved: '1' } });
   } catch (e) {
-    if (e instanceof ApiError) {
-      if (e.message.includes('見つかり')) {
-        notFound.value = true;
-        setTimeout(() => void router.replace('/songs'), 1500);
-        return;
-      }
-      errors.value = { form: e.message };
-    } else {
-      errors.value = { form: '保存できませんでした。もう一度お試しください' };
-    }
+    if (await leaveIfNeeded(e)) return;
+    const fields = e instanceof ApiError ? e.fields : {};
+    errors.value = Object.keys(fields).length > 0 ? fields : { form: messageOf(e) };
   } finally {
     busy.value = false;
   }
@@ -127,9 +166,10 @@ async function onDelete(): Promise<void> {
   try {
     await deleteSong(songId.value as number);
     await router.push({ path: '/songs', query: { deleted: '1' } });
-  } catch {
+  } catch (e) {
+    if (await leaveIfNeeded(e)) return;
     showDeleteConfirm.value = false;
-    errors.value = { form: '削除できませんでした。もう一度お試しください' };
+    errors.value = { form: messageOf(e) };
   } finally {
     deleting.value = false;
   }
@@ -151,6 +191,14 @@ async function onDelete(): Promise<void> {
         曲が見つかりませんでした。一覧へ戻ります…
       </div>
 
+      <div
+        v-else-if="loadError"
+        class="rounded-2xl bg-amber-50 p-4 text-sm font-bold text-amber-700"
+        role="alert"
+      >
+        {{ loadError }}
+      </div>
+
       <div v-else-if="initialLoading" class="space-y-4">
         <div
           v-for="i in 4"
@@ -165,14 +213,13 @@ async function onDelete(): Promise<void> {
             曲名
             <span class="ml-1 text-xs font-normal text-primary-500">必須</span>
           </label>
-          <input
+          <SuggestInput
             id="title"
             v-model="title"
-            type="text"
-            maxlength="100"
-            placeholder="例: 星空のトレモロ"
-            class="block min-h-[44px] w-full rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-[15px] text-stone-800 placeholder-stone-400 transition-colors focus:border-primary-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-200"
-            :class="{ 'border-red-300 ring-1 ring-red-200': errors.title }"
+            placeholder="例: Lemon"
+            :invalid="!!errors.title"
+            :load="loadSongs"
+            @select="onSelectSong"
           />
           <FieldError v-if="errors.title" :message="errors.title" />
         </div>
@@ -185,14 +232,12 @@ async function onDelete(): Promise<void> {
             アーティスト名
             <span class="ml-1 text-xs font-normal text-primary-500">必須</span>
           </label>
-          <input
+          <SuggestInput
             id="artist"
             v-model="artistName"
-            type="text"
-            maxlength="100"
-            placeholder="例: アオイロ・ポケット"
-            class="block min-h-[44px] w-full rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-[15px] text-stone-800 placeholder-stone-400 transition-colors focus:border-primary-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-200"
-            :class="{ 'border-red-300 ring-1 ring-red-200': errors.artistName }"
+            placeholder="例: 米津玄師"
+            :invalid="!!errors.artistName"
+            :load="loadArtists"
           />
           <FieldError v-if="errors.artistName" :message="errors.artistName" />
         </div>

@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ChevronDown, LogOut, Mic2, Plus, Search } from '@lucide/vue';
 import StatusLabel from '@/components/StatusLabel.vue';
-import { listSongs, logout, ApiError } from '@/api';
+import { isUnauthenticated, listSongs, logout, ApiError } from '@/api';
 import type { Song, SongStatus } from '@/api';
 
 const router = useRouter();
@@ -25,6 +25,7 @@ interface ArtistGroup {
 const songs = ref<Song[]>([]);
 const total = ref(0);
 const loading = ref(true);
+const loadError = ref('');
 const busy = ref(false);
 const activeTab = ref<Tab>('all');
 const searchInput = ref('');
@@ -71,6 +72,8 @@ let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
 onBeforeUnmount(() => {
   if (toastTimer) clearTimeout(toastTimer);
+  if (debounceTimer) clearTimeout(debounceTimer);
+  latestFetch++;
 });
 
 function showToast(message: string): void {
@@ -84,6 +87,9 @@ function showToast(message: string): void {
 onMounted(() => {
   if (route.query.saved === '1') showToast('保存しました');
   else if (route.query.deleted === '1') showToast('削除しました');
+  else return;
+  // 再読み込みしたときに、もう一度表示しないようにする
+  void router.replace({ query: {} });
 });
 
 let debounceTimer: ReturnType<typeof setTimeout> | undefined;
@@ -95,23 +101,33 @@ watch(searchInput, (value) => {
   }, 300);
 });
 
+// 何番目の取得か。あとから始めた取得があれば、前の結果は使わない
+let latestFetch = 0;
+
 async function fetchSongs(): Promise<void> {
+  const current = ++latestFetch;
   loading.value = true;
+  loadError.value = '';
   try {
     const status = activeTab.value === 'all' ? undefined : activeTab.value;
     const result = await listSongs({ status, q: query.value });
+    if (current !== latestFetch) return;
     songs.value = result.items;
     total.value = result.total;
     if (query.value.trim()) openAllArtists();
     else collapseAllArtists();
   } catch (e) {
-    if (e instanceof ApiError) {
-      await router.replace('/login');
+    if (current !== latestFetch) return;
+    if (isUnauthenticated(e)) {
+      await router.replace('/login?expired=1');
       return;
     }
-    throw e;
+    songs.value = [];
+    total.value = 0;
+    loadError.value =
+      e instanceof ApiError ? e.message : 'エラーが発生しました。時間をおいてお試しください';
   } finally {
-    loading.value = false;
+    if (current === latestFetch) loading.value = false;
   }
 }
 
@@ -228,7 +244,7 @@ async function onLogout(): Promise<void> {
         </div>
       </div>
 
-      <p class="mb-3 text-sm font-bold text-stone-500">{{ total }}曲</p>
+      <p v-if="!loadError" class="mb-3 text-sm font-bold text-stone-500">{{ total }}曲</p>
 
       <div v-if="loading" class="space-y-3">
         <div
@@ -236,6 +252,17 @@ async function onLogout(): Promise<void> {
           :key="i"
           class="h-20 animate-pulse rounded-2xl bg-stone-200/60"
         ></div>
+      </div>
+
+      <div v-else-if="loadError" class="py-16 text-center" role="alert">
+        <p class="text-sm font-bold text-stone-500">{{ loadError }}</p>
+        <button
+          type="button"
+          class="mt-4 min-h-[44px] rounded-2xl bg-stone-100 px-6 text-sm font-bold text-stone-600 transition-colors hover:bg-stone-200 active:scale-[0.98]"
+          @click="fetchSongs"
+        >
+          もう一度読み込む
+        </button>
       </div>
 
       <div v-else-if="songs.length === 0" class="py-16 text-center">

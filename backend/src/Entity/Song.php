@@ -2,11 +2,12 @@
 
 namespace App\Entity;
 
+use App\Repository\SongRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
 /** 曲(持ち歌)。持ち主の会員は、アーティストからたどる */
-#[ORM\Entity]
+#[ORM\Entity(repositoryClass: SongRepository::class)]
 #[ORM\Table(name: 'songs')]
 #[ORM\UniqueConstraint(name: 'uniq_songs_artist_title', columns: ['artist_id', 'title'])]
 #[ORM\HasLifecycleCallbacks]
@@ -33,6 +34,11 @@ class Song
     private ?string $memo;
 
     public function __construct(Artist $artist, string $title, SongStatus $status, ?string $memo = null)
+    {
+        $this->update($artist, $title, $status, $memo);
+    }
+
+    public function update(Artist $artist, string $title, SongStatus $status, ?string $memo): void
     {
         $this->artist = $artist;
         $this->title = $title;
