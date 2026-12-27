@@ -43,11 +43,9 @@ export class ApiError extends Error {
     message: string,
     /** エラーの種類(設計書 6章の code) */
     readonly code = '',
+    /** 入力の誤りのとき、項目ごとのメッセージ */
+    readonly fields: Record<string, string> = {},
   ) {
     super(message);
   }
-}
-
-export function isSongStatus(value: unknown): value is SongStatus {
-  return value === 'singable' || value === 'practicing';
 }

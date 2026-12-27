@@ -1,18 +1,19 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import AppShell from '@/components/AppShell.vue';
 import PrimaryButton from '@/components/PrimaryButton.vue';
 import FieldError from '@/components/FieldError.vue';
 import { login } from '@/api';
 
+const route = useRoute();
 const router = useRouter();
 
 const email = ref('');
 const password = ref('');
 const busy = ref(false);
 const errors = ref<{ email?: string; password?: string }>({});
-const formError = ref('');
+const formError = ref(route.query.expired === '1' ? 'もう一度ログインしてください' : '');
 
 async function onSubmit(): Promise<void> {
   formError.value = '';

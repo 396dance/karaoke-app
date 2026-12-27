@@ -1,26 +1,23 @@
-import type {
-  ListSongsQuery,
-  ListSongsResult,
-  Me,
-  Song,
-  SongInput,
-  SongStatus,
-} from './types';
+import type { ListSongsQuery, ListSongsResult, Me, Song, SongInput, SongStatus } from './types';
 import { ApiError } from './types';
-import { request } from './client';
-import {
-  deleteMockSong,
-  existsMockSong,
-  filterMockSongs,
-  findMockSong,
-  getMockSongs,
-  insertMockSong,
-  updateMockSong,
-  wait300,
-} from './mockData';
+import { request as send } from './client';
 
 // null は「まだサーバーに確かめていない」
 let loggedIn: boolean | null = null;
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  try {
+    return await send<T>(method, path, body);
+  } catch (e) {
+    if (isUnauthenticated(e)) loggedIn = false;
+    throw e;
+  }
+}
+
+/** ログインしていない、またはログインが切れたときのエラーか */
+export function isUnauthenticated(e: unknown): boolean {
+  return e instanceof ApiError && e.code === 'unauthenticated';
+}
 
 export async function login(email: string, password: string): Promise<Me> {
   const me = await request<Me>('POST', '/login', { email, password });
@@ -33,7 +30,7 @@ export async function logout(): Promise<void> {
     await request<void>('POST', '/logout');
   } catch (e) {
     // すでにログインが切れているなら、ログアウトできたのと同じ
-    if (!(e instanceof ApiError && e.code === 'unauthenticated')) throw e;
+    if (!isUnauthenticated(e)) throw e;
   }
   loggedIn = false;
 }
@@ -48,64 +45,36 @@ export async function checkLoggedIn(): Promise<boolean> {
     try {
       await getMe();
       loggedIn = true;
-    } catch (e) {
-      // 通信の失敗などのときは覚えずに、次にもう一度確かめる
-      if (!(e instanceof ApiError && e.code === 'unauthenticated')) return false;
-      loggedIn = false;
+    } catch {
+      // 通信の失敗などのときは loggedIn を null のままにして、次にもう一度確かめる
+      return false;
     }
   }
   return loggedIn;
 }
 
-// ここから下の持ち歌の処理は、まだ仮データで動いている
-
-export async function listSongs(query: ListSongsQuery = {}): Promise<ListSongsResult> {
-  await wait300();
-  if (!loggedIn) throw new ApiError('ログインしていません');
-  const items = filterMockSongs(query.status, query.q);
-  return { items, total: items.length };
+export function listSongs(query: ListSongsQuery = {}): Promise<ListSongsResult> {
+  const params = new URLSearchParams();
+  if (query.status) params.set('status', query.status);
+  if (query.q) params.set('q', query.q);
+  const text = params.toString();
+  return request<ListSongsResult>('GET', text ? `/songs?${text}` : '/songs');
 }
 
-export async function getSong(id: number): Promise<Song> {
-  await wait300();
-  if (!loggedIn) throw new ApiError('ログインしていません');
-  const song = findMockSong(id);
-  if (!song) throw new ApiError('曲が見つかりませんでした');
-  return song;
+export function getSong(id: number): Promise<Song> {
+  return request<Song>('GET', `/songs/${id}`);
 }
 
-export async function createSong(input: SongInput): Promise<Song> {
-  await wait300();
-  if (!loggedIn) throw new ApiError('ログインしていません');
-  const artistName = input.artistName.trim();
-  if (existsMockSong(input.title, artistName)) {
-    throw new ApiError('この曲はすでに登録されています');
-  }
-  return insertMockSong({ ...input, artistName });
+export function createSong(input: SongInput): Promise<Song> {
+  return request<Song>('POST', '/songs', input);
 }
 
-export async function updateSong(
-  id: number,
-  input: SongInput,
-): Promise<Song> {
-  await wait300();
-  if (!loggedIn) throw new ApiError('ログインしていません');
-  const artistName = input.artistName.trim();
-  const duplicated = getMockSongs().some(
-    (s) => s.id !== id && s.title === input.title && s.artist.name === artistName,
-  );
-  if (duplicated) {
-    throw new ApiError('この曲はすでに登録されています');
-  }
-  const song = updateMockSong(id, { ...input, artistName });
-  if (!song) throw new ApiError('曲が見つかりませんでした');
-  return song;
+export function updateSong(id: number, input: SongInput): Promise<Song> {
+  return request<Song>('PUT', `/songs/${id}`, input);
 }
 
-export async function deleteSong(id: number): Promise<void> {
-  await wait300();
-  if (!loggedIn) throw new ApiError('ログインしていません');
-  deleteMockSong(id);
+export function deleteSong(id: number): Promise<void> {
+  return request<void>('DELETE', `/songs/${id}`);
 }
 
 export type { Song, SongInput, SongStatus, Me, ListSongsResult, ListSongsQuery };

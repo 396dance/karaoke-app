@@ -23,6 +23,7 @@ export async function request<T>(method: string, path: string, body?: unknown): 
     throw new ApiError(
       data?.error?.message ?? 'エラーが発生しました。時間をおいてお試しください',
       data?.error?.code ?? 'server_error',
+      data?.error?.fields,
     );
   }
   return data as T;

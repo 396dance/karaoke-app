@@ -13,3 +13,6 @@
 /phpunit.xml
 /.phpunit.cache/
 ###< phpunit/phpunit ###
+
+# Symfony が動くたびに自動で作り直すファイル(エディタの入力補助用)
+/config/reference.php

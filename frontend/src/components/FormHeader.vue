@@ -12,7 +12,7 @@ const router = useRouter();
         type="button"
         class="flex h-11 w-11 items-center justify-center rounded-full text-stone-600 transition-colors hover:bg-stone-100 active:bg-stone-200"
         aria-label="戻る"
-        @click="router.back()"
+        @click="router.push('/songs')"
       >
         <ArrowLeft class="h-5 w-5" />
       </button>

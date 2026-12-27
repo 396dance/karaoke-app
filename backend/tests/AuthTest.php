@@ -2,36 +2,13 @@
 
 namespace App\Tests;
 
-use App\Entity\Member;
-use Doctrine\ORM\EntityManagerInterface;
-use Symfony\Bundle\FrameworkBundle\KernelBrowser;
-use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
-use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
-
 /** ログイン、ログアウト、ログイン中の確認(A-01〜A-03) */
-class AuthTest extends WebTestCase
+class AuthTest extends ApiTestCase
 {
-    private KernelBrowser $client;
-
     protected function setUp(): void
     {
-        $this->client = static::createClient();
-        $this->client->disableReboot();
-
-        // ログインの失敗回数を、テストごとに忘れるようにする
-        static::getContainer()->get('cache.rate_limiter')->clear();
-
-        $entityManager = static::getContainer()->get(EntityManagerInterface::class);
-        $connection = $entityManager->getConnection();
-        self::assertStringEndsWith('_test', (string) $connection->getDatabase(), 'テスト用のデータベースではありません');
-        foreach (['songs', 'artists', 'members'] as $table) {
-            $connection->executeStatement("DELETE FROM $table");
-        }
-
-        $member = new Member('テスト太郎', 'taro@example.com');
-        $member->setPassword(static::getContainer()->get(UserPasswordHasherInterface::class)->hashPassword($member, 'correct-password'));
-        $entityManager->persist($member);
-        $entityManager->flush();
+        parent::setUp();
+        $this->createMember('テスト太郎', 'taro@example.com', 'correct-password');
     }
 
     public function testLoginMeLogout(): void
@@ -128,17 +105,6 @@ class AuthTest extends WebTestCase
     /** @param array<string, string> $data */
     private function post(string $path, array $data = [], string $origin = 'http://localhost'): void
     {
-        $this->client->request('POST', $path, server: [
-            'CONTENT_TYPE' => 'application/json',
-            'HTTP_ORIGIN' => $origin,
-            // テスト用のブラウザは前のページの場所を自動で付けるので、送信元に合わせる
-            'HTTP_REFERER' => $origin.'/',
-        ], content: json_encode($data, \JSON_THROW_ON_ERROR));
-    }
-
-    /** @return array<string, mixed> */
-    private function json(): array
-    {
-        return json_decode((string) $this->client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        $this->send('POST', $path, $data, $origin);
     }
 }

@@ -3,6 +3,7 @@
 namespace App\EventListener;
 
 use App\Http\ApiErrorResponse;
+use App\Http\InvalidInputException;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
@@ -15,6 +16,12 @@ class ApiExceptionListener
     public function __invoke(ExceptionEvent $event): void
     {
         $exception = $event->getThrowable();
+        if ($exception instanceof InvalidInputException) {
+            $event->setResponse(new ApiErrorResponse($exception->getStatusCode(), 'validation_failed', '入力内容を確認してください', $exception->fields));
+
+            return;
+        }
+
         $status = $exception instanceof HttpExceptionInterface ? $exception->getStatusCode() : 500;
         [$code, $message] = match (true) {
             404 === $status => ['not_found', '見つかりませんでした'],
