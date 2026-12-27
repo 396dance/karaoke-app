@@ -131,6 +131,8 @@ async function onLogout(): Promise<void> {
   try {
     await logout();
     await router.replace('/login');
+  } catch (e) {
+    showToast(e instanceof ApiError ? e.message : 'ログアウトできませんでした');
   } finally {
     busy.value = false;
   }

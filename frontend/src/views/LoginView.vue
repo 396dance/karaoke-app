@@ -60,7 +60,7 @@ async function onSubmit(): Promise<void> {
           type="email"
           inputmode="email"
           autocomplete="email"
-          placeholder="test@example.com"
+          placeholder="you@example.com"
           class="block min-h-[44px] w-full rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-[15px] text-stone-800 placeholder-stone-400 transition-colors focus:border-primary-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-200"
           :class="{ 'border-red-300 ring-1 ring-red-200': errors.email }"
         />
@@ -89,9 +89,5 @@ async function onSubmit(): Promise<void> {
         <PrimaryButton :busy="busy">ログイン</PrimaryButton>
       </div>
     </form>
-
-    <p class="mt-4 rounded-xl bg-secondary-50 px-4 py-3 text-xs leading-relaxed text-secondary-700">
-      テスト用アカウント: test@example.com / password123
-    </p>
   </AppShell>
 </template>

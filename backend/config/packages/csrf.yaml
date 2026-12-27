@@ -1,0 +1,5 @@
+# 他のサイトから勝手に操作されるのを防ぐ(CSRF 対策)
+# 送信元のサイトを調べる方式を使う。確認は App\EventListener\CsrfListener で行う
+framework:
+    csrf_protection:
+        stateless_token_ids: ['api']

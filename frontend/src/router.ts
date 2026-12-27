@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router';
-import { isLoggedIn } from '@/api';
+import { checkLoggedIn } from '@/api';
 import LoginView from '@/views/LoginView.vue';
 import SongListView from '@/views/SongListView.vue';
 import SongFormView from '@/views/SongFormView.vue';
@@ -24,17 +24,12 @@ export const router = createRouter({
   ],
 });
 
-router.beforeEach((to) => {
-  if (to.meta.requiresAuth && !isLoggedIn()) {
+router.beforeEach(async (to) => {
+  const loggedIn = await checkLoggedIn();
+  if (to.meta.requiresAuth && !loggedIn) {
     return { path: '/login' };
   }
-  if (to.path === '/login' && isLoggedIn()) {
+  if (to.path === '/login' && loggedIn) {
     return { path: '/songs' };
-  }
-});
-
-router.afterEach((to) => {
-  if (to.path === '/login' && isLoggedIn()) {
-    void router.replace('/songs');
   }
 });

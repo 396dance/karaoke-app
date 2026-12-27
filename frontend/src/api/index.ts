@@ -7,6 +7,7 @@ import type {
   SongStatus,
 } from './types';
 import { ApiError } from './types';
+import { request } from './client';
 import {
   deleteMockSong,
   existsMockSong,
@@ -18,35 +19,45 @@ import {
   wait300,
 } from './mockData';
 
-const TEST_EMAIL = 'test@example.com';
-const TEST_PASSWORD = 'password123';
-
-let loggedIn = false;
-const me: Me = { id: 1, name: 'テスト太郎', email: TEST_EMAIL };
+// null は「まだサーバーに確かめていない」
+let loggedIn: boolean | null = null;
 
 export async function login(email: string, password: string): Promise<Me> {
-  await wait300();
-  if (email.trim().toLowerCase() === TEST_EMAIL && password === TEST_PASSWORD) {
-    loggedIn = true;
-    return { ...me };
-  }
-  throw new ApiError('メールアドレスまたはパスワードが違います');
+  const me = await request<Me>('POST', '/login', { email, password });
+  loggedIn = true;
+  return me;
 }
 
 export async function logout(): Promise<void> {
-  await wait300();
+  try {
+    await request<void>('POST', '/logout');
+  } catch (e) {
+    // すでにログインが切れているなら、ログアウトできたのと同じ
+    if (!(e instanceof ApiError && e.code === 'unauthenticated')) throw e;
+  }
   loggedIn = false;
 }
 
-export async function getMe(): Promise<Me> {
-  await wait300();
-  if (!loggedIn) throw new ApiError('ログインしていません');
-  return { ...me };
+export function getMe(): Promise<Me> {
+  return request<Me>('GET', '/me');
 }
 
-export function isLoggedIn(): boolean {
+/** ログイン中か確かめる。ページを読み込んだ最初の1回だけサーバーに聞く */
+export async function checkLoggedIn(): Promise<boolean> {
+  if (loggedIn === null) {
+    try {
+      await getMe();
+      loggedIn = true;
+    } catch (e) {
+      // 通信の失敗などのときは覚えずに、次にもう一度確かめる
+      if (!(e instanceof ApiError && e.code === 'unauthenticated')) return false;
+      loggedIn = false;
+    }
+  }
   return loggedIn;
 }
+
+// ここから下の持ち歌の処理は、まだ仮データで動いている
 
 export async function listSongs(query: ListSongsQuery = {}): Promise<ListSongsResult> {
   await wait300();
