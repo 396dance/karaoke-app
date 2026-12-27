@@ -1,0 +1,59 @@
+# 開発環境の設定。使い方は README.md を見る
+name: karaoke-app
+
+services:
+  # Webサーバー。ブラウザからの通信を受け、画面(node)か API(php)に渡す
+  nginx:
+    image: nginx:1.30-alpine
+    ports:
+      # 127.0.0.1 を付けて、このPCからだけ開けるようにする
+      - "127.0.0.1:${APP_PORT:-8080}:80"
+    volumes:
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - php
+      - node
+
+  # API (Symfony)
+  php:
+    build: ./docker/php
+    volumes:
+      - ./backend:/app
+    environment:
+      APP_ENV: dev
+      APP_SECRET: ${APP_SECRET:?.env.example をコピーして .env を作ってください}
+      DATABASE_URL: mysql://${MYSQL_USER}:${MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE}?serverVersion=9.7.4&charset=utf8mb4
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  # データベース。PC側のポートは使わない(PCに入っている MySQL とぶつからない)
+  mysql:
+    image: mysql:9.7
+    command: --character-set-server=utf8mb4
+    environment:
+      TZ: Asia/Tokyo
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?.env.example をコピーして .env を作ってください}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      # 初回の準備中は TCP でつながらないので、準備が終わったことを確かめられる
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+
+  # 画面 (Vue の開発サーバー)
+  node:
+    build: ./docker/node
+    volumes:
+      - ./frontend:/app
+      # 部品は PC とコンテナで別々に持つ(OS によって中身が違うため)
+      - node-modules:/app/node_modules
+
+volumes:
+  mysql-data:
+  node-modules:
