@@ -4,6 +4,7 @@
 
 - 要件定義書: [docs/requirements.md](docs/requirements.md)
 - 設計書: [docs/design.md](docs/design.md)
+- 公開の手順書: [docs/deploy.md](docs/deploy.md)
 
 ## 開発環境の動かし方
 

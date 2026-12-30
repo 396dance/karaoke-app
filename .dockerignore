@@ -1,0 +1,11 @@
+# 本番用のイメージに入れないもの(秘密の情報、手元だけで使うもの)
+.git
+.env
+**/.env.local
+**/.env.*.local
+**/node_modules
+**/dist
+backend/vendor
+backend/var
+backend/config/reference.php
+backups

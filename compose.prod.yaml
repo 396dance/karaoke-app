@@ -1,0 +1,112 @@
+# 本番環境(サーバー)の設定。使い方は docs/deploy.md を見る
+# 開発用の compose.yaml との主な違い:
+#   - プログラムと画面をイメージの中に入れる(フォルダをつながない)
+#   - 画面は作り終えたファイルを nginx が返すので、node のコンテナがない
+#   - 外から HTTPS で開ける。サーバーが再起動しても、自動でまた動く(restart)
+#   - メモリ1GBのサーバーに合わせて、使える量に上限を付ける(mem_limit)
+name: utamemo
+
+x-common: &common
+  restart: unless-stopped
+  logging:
+    # 記録(ログ)でディスクがいっぱいにならないようにする
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  # Webサーバー。画面のファイルを返すか、API(php)に渡す
+  web:
+    <<: *common
+    build:
+      context: .
+      dockerfile: docker/web/Dockerfile.prod
+    mem_limit: 96m
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SERVER_ADDRESS: ${SERVER_ADDRESS:?.env に SERVER_ADDRESS を書いてください}
+      NGINX_ENVSUBST_FILTER: ^SERVER_ADDRESS$$
+    volumes:
+      - certificates:/etc/letsencrypt:ro
+      - certbot-check:/var/www/certbot:ro
+    depends_on:
+      - php
+
+  # HTTPS の証明書を取り、期限が近づいたら自動で新しくする(IPアドレスの証明書は約6日で切れる)
+  certbot:
+    <<: *common
+    image: certbot/certbot:v5.10.0
+    mem_limit: 160m
+    environment:
+      SERVER_ADDRESS: ${SERVER_ADDRESS}
+    volumes:
+      - certificates:/etc/letsencrypt
+      - certbot-check:/var/www/certbot
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        trap exit TERM
+        while :; do
+          if certbot certonly --non-interactive --agree-tos --register-unsafely-without-email \
+              --preferred-profile shortlived --webroot --webroot-path /var/www/certbot \
+              --ip-address "$$SERVER_ADDRESS" --cert-name utamemo --keep-until-expiring
+          then wait_time=12h
+          else wait_time=30m
+          fi
+          sleep $$wait_time & wait $$!
+        done
+    depends_on:
+      - web
+
+  # API (Symfony)
+  php:
+    <<: *common
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile.prod
+    mem_limit: 320m
+    environment:
+      APP_SECRET: ${APP_SECRET:?.env に APP_SECRET を書いてください}
+      DATABASE_URL: mysql://${MYSQL_USER}:${MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE}?serverVersion=9.7.4&charset=utf8mb4
+    volumes:
+      # イメージを新しくしても、ログインが切れないようにする
+      - sessions:/app/var/sessions
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  # データベース。外からはつなげない(ports を書かない)
+  mysql:
+    <<: *common
+    image: mysql:9.7
+    # メモリを節約する設定。使わない機能(計測、別の接続方法)を止める
+    command:
+      - --character-set-server=utf8mb4
+      - --performance-schema=OFF
+      - --mysqlx=OFF
+      - --skip-log-bin
+      - --innodb-buffer-pool-size=64M
+      - --max-connections=20
+    mem_limit: 420m
+    environment:
+      TZ: Asia/Tokyo
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?.env に MYSQL_ROOT_PASSWORD を書いてください}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+      start_interval: 3s
+
+volumes:
+  mysql-data:
+  sessions:
+  certificates:
+  certbot-check:
