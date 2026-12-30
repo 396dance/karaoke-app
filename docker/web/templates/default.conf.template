@@ -1,0 +1,14 @@
+# 本番用の nginx の設定。${SERVER_ADDRESS} には、起動のときに .env の値が入る
+server_tokens off;
+
+# HTTP(80番): 証明書を取るときの確認にだけ答え、それ以外は HTTPS に移す
+server {
+    listen 80 default_server;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+    location / {
+        return 301 https://${SERVER_ADDRESS}$request_uri;
+    }
+}

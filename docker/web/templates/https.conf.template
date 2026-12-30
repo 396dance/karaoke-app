@@ -1,0 +1,49 @@
+# 本番用の nginx の設定(HTTPS)。証明書が届くまでは、tls.sh がこの設定を外しておく
+# HTTPS(443番)
+server {
+    listen 443 ssl default_server;
+    http2 on;
+    ssl_certificate /etc/nginx/tls/fullchain.pem;
+    ssl_certificate_key /etc/nginx/tls/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    # 決めた住所以外の名前で来た通信は受け付けない
+    if ($host != "${SERVER_ADDRESS}") {
+        return 444;
+    }
+
+    root /usr/share/nginx/html;
+    client_max_body_size 64k;
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    # 他のサイトへの埋め込みや、検索サイトへの登録を断る
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy same-origin always;
+    add_header X-Robots-Tag "noindex, nofollow" always;
+
+    # API は Symfony に渡す
+    location /api/ {
+        # Docker の中の名前を、そのつど調べ直す(コンテナを作り直してもつながるように)
+        resolver 127.0.0.11 valid=10s;
+        set $php php:9000;
+        include fastcgi_params;
+        fastcgi_pass $php;
+        fastcgi_param SCRIPT_FILENAME /app/public/index.php;
+        fastcgi_param SCRIPT_NAME /index.php;
+        fastcgi_param DOCUMENT_ROOT /app/public;
+    }
+
+    # 名前に中身の印が付いたファイルは、変わらないので長く使い回せる
+    location /assets/ {
+        try_files $uri =404;
+        expires 1y;
+    }
+
+    # それ以外は画面を返す。ページの切り替えは Vue が行う
+    location / {
+        try_files $uri /index.html;
+        expires -1;
+    }
+}
